@@ -77,6 +77,10 @@ tfoot tr.grand .money{color:var(--red);font-size:22px}
 details.data{color:var(--on);margin-top:22px;font-size:14px}
 details.data summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 details.data textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border-radius:8px;padding:8px;background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+dialog{border:0;border-radius:14px;padding:22px;width:min(92vw,380px);background:var(--paper);color:var(--ink);box-shadow:0 24px 60px rgba(0,0,0,.45)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h3{margin:0 0 8px;font-size:19px}dialog p{margin:0 0 18px;color:var(--mute)}
+.cfbtns{display:flex;gap:10px}.cfbtns button{flex:1}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:10px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:opacity .2s}
 .toast[hidden]{display:none}
 .toast button{background:transparent;color:inherit;border:1px solid currentColor;min-height:34px;padding:2px 10px}
@@ -163,6 +167,11 @@ details.data textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,mon
   </details>
 </div></div>
 
+<dialog id="confirm" aria-labelledby="cfTitle">
+  <h3 id="cfTitle">この月を空にしますか？</h3>
+  <p id="cfMsg"></p>
+  <div class="cfbtns"><button type="button" class="btn-ghost" id="cfNo">キャンセル</button><button type="button" class="btn-red" id="cfYes">空にする</button></div>
+</dialog>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastBtn" hidden>元に戻す</button></div>
 
 <script>
@@ -352,6 +361,16 @@ $('dupPrev').addEventListener('click', () => {
   const m = month; toast(`先月の${prev.length}件を複製しました（金額は必要に応じて編集）`, () => { state.months[m] = before; save(); render(); });
 });
 $('clear').addEventListener('click', () => {
+  if (!items().length) return toast('この月の項目はありません');
+  $('cfMsg').textContent = `${monthJa(month)}の${items().length}件の項目をすべて削除します。`;
+  try { $('confirm').showModal(); } catch (e) { $('confirm').setAttribute('open', ''); }
+  $('cfNo').focus();
+});
+const closeConfirm = () => { try { $('confirm').close(); } catch (e) { $('confirm').removeAttribute('open'); } };
+$('cfNo').addEventListener('click', closeConfirm);
+$('confirm').addEventListener('click', ev => { if (ev.target === $('confirm')) closeConfirm(); });
+$('cfYes').addEventListener('click', () => {
+  closeConfirm();
   const before = items().slice(); if (!before.length) return;
   const m = month; state.months[m] = []; save(); render();
   toast(`${monthJa(m)}を空にしました`, () => { state.months[m] = before; save(); render(); });

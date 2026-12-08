@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>立替金 請求書</title>
 <meta name="claude:search" content="立て替えた生活費を月ごとに入力し、相手への請求額を計算する割り勘請求書アプリ。項目ごとに金額・除外額・人数を入れると、対象額を人数で割った請求額が一覧になり、一番下に合計が出ます。白い請求書の用紙のような見た目で、請求文をコピーしてメッセージで送れます。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="立替請求">
+<meta name="theme-color" content="#1f4e4a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -168,7 +174,7 @@ dialog h3{margin:0 0 8px;font-size:19px}dialog p{margin:0 0 18px;color:var(--mut
 
   <details class="data">
     <summary>データのバックアップ・移行</summary>
-    <p>claude.ai にログインして開いているときは、データはあなたのアカウントに保存され、どの端末・開き方でも同じデータが表示されます（ほかの人には見えません）。ログインしていないときは、この端末の中にだけ一時的に保存されます。念のため、下の文字をコピーしてメモなどに残しておくと安心です。別の場所へ移すときは、移行先で貼り付けて「読み込む」を押してください。</p>
+    <p id="dataNote">claude.ai にログインして開いているときは、データはあなたのアカウントに保存され、どの端末・開き方でも同じデータが表示されます（ほかの人には見えません）。ログインしていないときは、この端末の中にだけ一時的に保存されます。念のため、下の文字をコピーしてメモなどに残しておくと安心です。別の場所へ移すときは、移行先で貼り付けて「読み込む」を押してください。</p>
     <textarea id="dump" aria-label="バックアップデータ"></textarea>
     <div class="foot"><div class="grp"><button class="btn-ghost" id="exp">現在のデータを表示</button><button class="btn-ghost" id="expCopy">コピー</button><button class="btn-ghost" id="imp">読み込む</button></div></div>
   </details>
@@ -210,7 +216,7 @@ let col = null, cloudReady = false;
 const synced = {};
 function setSync(kind) {
   const el = $('sync');
-  const t = { cloud: ['アカウントに保存中（どの端末でも同じデータ）', 'ok'], local: ['この端末にだけ一時保存中（ログインすると消えにくくなります）', 'warn'], slow: ['アカウントに接続中…（この端末には保存済み）', ''], error: ['アカウントへの保存に失敗しました。この端末には保存済み', 'warn'] }[kind];
+  const t = { cloud: ['アカウントに保存中（どの端末でも同じデータ）', 'ok'], local: ['この端末にだけ一時保存中（ログインすると消えにくくなります）', 'warn'], device: ['この端末に保存中', 'ok'], slow: ['アカウントに接続中…（この端末には保存済み）', ''], error: ['アカウントへの保存に失敗しました。この端末には保存済み', 'warn'] }[kind];
   el.textContent = t[0]; el.className = 'sync ' + t[1];
 }
 const docBody = id => id === 'settings' ? { settings: state.settings } : { items: state.months[id.slice(1)] || [] };
@@ -260,7 +266,13 @@ function applyCloud(snap) {
 }
 async function connectCloud() {
   try {
-    if (!window.claude || !window.claude.use) return setSync('local');
+    if (!window.claude || !window.claude.use) {
+      // claude.ai の外（GitHub Pages など）：この端末に保存。消されにくくするよう依頼する
+      setSync('device');
+      $('dataNote').textContent = 'データはこのスマホ（このブラウザ）の中だけに保存され、ほかの人には見えません。ホーム画面に追加したアイコンから開く場合と Safari で開く場合では、データが別々になります。機種変更や初期化に備えて、ときどき下の「現在のデータを表示」→「コピー」でメモなどに残しておくと安心です。別の場所へ移すときは、移行先で貼り付けて「読み込む」を押してください。';
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+      return;
+    }
     const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
     const uid = db && user && await user.id();
     if (!uid) return setSync('local');

@@ -77,6 +77,12 @@ tfoot tr.grand .money{color:var(--red);font-size:22px}
 details.data{color:var(--on);margin-top:22px;font-size:14px}
 details.data summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 details.data textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border-radius:8px;padding:8px;background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+.exbtn{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);text-align:left;font-weight:400;display:flex;justify-content:space-between;gap:6px}
+.exbtn::after{content:"＋";color:var(--mute)}.exbtn.zero{color:var(--mute)}
+.exrows{display:grid;gap:8px;margin:0 0 10px;max-height:46vh;overflow-y:auto}
+.exrow{display:flex;gap:6px;align-items:center}.exrow input{flex:1}.exrow button{flex:none;width:44px;padding:0;background:transparent;color:var(--mute);border:1px solid var(--line)}
+.exsum{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:10px;margin:12px 0 16px;font-weight:700}
+.exsum .money{font-size:20px}
 dialog{border:0;border-radius:14px;padding:22px;width:min(92vw,380px);background:var(--paper);color:var(--ink);box-shadow:0 24px 60px rgba(0,0,0,.45)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h3{margin:0 0 8px;font-size:19px}dialog p{margin:0 0 18px;color:var(--mute)}
@@ -114,7 +120,7 @@ dialog h3{margin:0 0 8px;font-size:19px}dialog p{margin:0 0 18px;color:var(--mut
       <label><span>日付</span><input type="date" id="f-date"></label>
       <div class="f-name sug-wrap"><label><span>項目（何に）</span><input id="f-name" placeholder="文字を入れると候補が出ます" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug"></label><ul class="sug" id="sug" role="listbox" hidden></ul></div>
       <label><span>金額（円）</span><input id="f-amount" inputmode="numeric" placeholder="0" required></label>
-      <label><span>除外する額（円）</span><input id="f-ex" inputmode="numeric" placeholder="0"></label>
+      <label><span>除外する額（円）</span><button type="button" id="f-ex" class="exbtn" aria-haspopup="dialog">0円</button></label>
       <label class="f-ppl"><span>人数</span><span class="ppl"><select id="f-ppl"><option value="1">1人（割らない）</option><option value="2" selected>2人</option><option value="3">3人</option><option value="other">4人以上</option></select><input id="f-ppl-n" type="number" inputmode="numeric" min="1" step="1" placeholder="人数" aria-label="人数（4人以上）" hidden></span></label>
       <label class="note"><span>メモ（任意・除外の理由など）</span><input id="f-note" placeholder="例：自分の分の化粧品は除外"></label>
       <div class="actions">
@@ -171,6 +177,14 @@ dialog h3{margin:0 0 8px;font-size:19px}dialog p{margin:0 0 18px;color:var(--mut
   <h3 id="cfTitle">この月を空にしますか？</h3>
   <p id="cfMsg"></p>
   <div class="cfbtns"><button type="button" class="btn-ghost" id="cfNo">キャンセル</button><button type="button" class="btn-red" id="cfYes">空にする</button></div>
+</dialog>
+<dialog id="exDlg" aria-labelledby="exTitle">
+  <h3 id="exTitle">除外する額</h3>
+  <p>除外したい金額を1件ずつ入力してください。請求書には合計だけが表示されます。</p>
+  <div class="exrows" id="exRows"></div>
+  <button type="button" class="btn-ghost btn-sm" id="exAdd">＋ もう1件追加</button>
+  <div class="exsum"><span>除外の合計</span><span class="money" id="exSum">¥0</span></div>
+  <div class="cfbtns"><button type="button" class="btn-ghost" id="exNo">キャンセル</button><button type="button" class="btn" id="exOk">決定</button></div>
 </dialog>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastBtn" hidden>元に戻す</button></div>
 
@@ -231,7 +245,7 @@ function render() {
 }
 
 function preview() {
-  const a = toNum($('f-amount').value), e = toNum($('f-ex').value || 0), p = getPpl();
+  const a = toNum($('f-amount').value), e = exSum(), p = getPpl();
   if (!$('f-amount').value || isNaN(a)) { $('preview').innerHTML = '金額を入れると、ここに請求額が表示されます。'; return; }
   const c = calc({ amount: a, exclude: isNaN(e) ? 0 : e, ppl: p });
   $('preview').innerHTML = `${yen(a)} − 除外 ${yen(isNaN(e) ? 0 : e)} = ${yen(c.base)} ÷ ${c.ppl}人 → 請求額 <b>${yen(c.share)}</b>`;
@@ -250,7 +264,7 @@ function getPpl() {
 
 function resetForm() {
   editId = null; $('form').reset();
-  setPpl(2);
+  setPpl(2); setEx([]);
   const t = today(); $('f-date').value = t.startsWith(month) ? t : `${month}-01`;
   $('formTitle').textContent = '項目を追加'; $('submit').textContent = '追加'; $('cancel').hidden = true;
 }
@@ -264,18 +278,66 @@ function toast(msg, onUndo) {
 
 $('form').addEventListener('submit', ev => {
   ev.preventDefault();
-  const amount = toNum($('f-amount').value), exclude = toNum($('f-ex').value || 0), ppl = Math.floor(getPpl());
+  const amount = toNum($('f-amount').value), exclude = exSum(), ppl = Math.floor(getPpl());
   const name = $('f-name').value.trim();
   if (!name) return $('f-name').focus();
   if (isNaN(amount) || amount < 0) { toast('金額を数字で入力してください'); return $('f-amount').focus(); }
-  if (isNaN(exclude) || exclude < 0 || exclude > amount) { toast('除外額は0〜金額の範囲で入力してください'); return $('f-ex').focus(); }
+  if (isNaN(exclude) || exclude < 0 || exclude > amount) { toast('除外額は0〜金額の範囲で入力してください'); return openEx(); }
   if (!(ppl >= 1)) { toast('人数は1以上で入力してください'); return ($('f-ppl').value === 'other' ? $('f-ppl-n') : $('f-ppl')).focus(); }
-  const data = { date: $('f-date').value, name, amount, exclude, ppl, note: $('f-note').value.trim() };
+  const data = { date: $('f-date').value, name, amount, exclude, excludes: exList.slice(), ppl, note: $('f-note').value.trim() };
   if (editId) { Object.assign(items().find(i => i.id === editId) || {}, data); toast('更新しました'); }
   else { items().push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...data }); }
   save(); resetForm(); render(); closeSug();
 });
-['f-amount', 'f-ex'].forEach(id => $(id).addEventListener('input', preview));
+$('f-amount').addEventListener('input', preview);
+
+// 除外する額（複数入力）
+let exList = [];
+const exSum = () => exList.reduce((a, b) => a + b, 0);
+function setEx(list) {
+  exList = list.filter(n => n > 0);
+  const b = $('f-ex');
+  b.textContent = exList.length > 1 ? `${yen(exSum())}（${exList.length}件）` : exList.length ? yen(exSum()) : '0円';
+  b.classList.toggle('zero', !exList.length);
+  preview();
+}
+function exRow(v) {
+  const d = document.createElement('div'); d.className = 'exrow';
+  d.innerHTML = '<input inputmode="numeric" placeholder="金額（円）" aria-label="除外する金額"><button type="button" aria-label="この行を削除">×</button>';
+  d.querySelector('input').value = v || '';
+  $('exRows').append(d); return d.querySelector('input');
+}
+const exRowsVals = () => [...$('exRows').querySelectorAll('input')].map(i => i.value.trim());
+function exUpdateSum() {
+  const t = exRowsVals().reduce((a, v) => a + (v && !isNaN(toNum(v)) ? toNum(v) : 0), 0);
+  $('exSum').textContent = yen(t);
+}
+function openEx() {
+  $('exRows').innerHTML = '';
+  exList.forEach(n => exRow(n));
+  const first = exRow('');
+  exUpdateSum();
+  try { $('exDlg').showModal(); } catch (e) { $('exDlg').setAttribute('open', ''); }
+  first.focus();
+}
+const closeEx = () => { try { $('exDlg').close(); } catch (e) { $('exDlg').removeAttribute('open'); } };
+$('f-ex').addEventListener('click', openEx);
+$('exAdd').addEventListener('click', () => exRow('').focus());
+$('exRows').addEventListener('input', exUpdateSum);
+$('exRows').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); exRow('').focus(); } });
+$('exRows').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  b.parentElement.remove(); if (!$('exRows').children.length) exRow('');
+  exUpdateSum();
+});
+$('exNo').addEventListener('click', closeEx);
+$('exDlg').addEventListener('click', ev => { if (ev.target === $('exDlg')) closeEx(); });
+$('exOk').addEventListener('click', () => {
+  const vals = exRowsVals().filter(v => v);
+  const nums = vals.map(toNum);
+  if (nums.some(n => isNaN(n) || n < 0)) return toast('除外する額は数字で入力してください');
+  setEx(nums); closeEx();
+});
 const PRESETS = ['生協', 'ヨークマート', '電気', 'ガス', '水道', 'カード'];
 // 候補：よく使う項目＋過去に入力した項目（使った回数の多い順）
 function candidates() {
@@ -331,7 +393,7 @@ $('rows').addEventListener('click', ev => {
     const it = items().find(i => i.id === b.dataset.edit); if (!it) return;
     editId = it.id;
     $('f-date').value = it.date || ''; $('f-name').value = it.name; $('f-amount').value = it.amount;
-    $('f-ex').value = it.exclude || ''; setPpl(it.ppl); $('f-note').value = it.note || '';
+    setEx(it.excludes || (it.exclude ? [Number(it.exclude)] : [])); setPpl(it.ppl); $('f-note').value = it.note || '';
     $('formTitle').textContent = '項目を編集'; $('submit').textContent = '更新'; $('cancel').hidden = false;
     render(); $('form').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('f-amount').focus({ preventScroll: true });
   }

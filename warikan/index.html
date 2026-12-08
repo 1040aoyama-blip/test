@@ -432,7 +432,7 @@ $('exOk').addEventListener('click', () => {
   if (nums.some(n => isNaN(n) || n < 0)) return toast('除外する額は数字で入力してください');
   setEx(nums); closeEx();
 });
-const PRESETS = ['生協', 'ヨークマート', '電気', 'ガス', '水道', 'カード'];
+const PRESETS = ['生協', 'ヨークマート', '電気', 'ガス', '水道'];
 // 候補：よく使う項目＋過去に入力した項目（使った回数の多い順）
 function candidates() {
   const count = {};

@@ -73,6 +73,10 @@ th{font-size:13px;font-weight:500;color:var(--mute);text-align:left;padding:8px 
 td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th.r,td.r{text-align:right}
 td .sub{display:block;font-size:13px;color:var(--mute)}
+td.c-name b{font-size:17px;font-weight:700}
+td.c-share{font-size:18px;font-weight:700;background:var(--soft)}
+th:nth-child(7){background:var(--soft);color:var(--ink);font-weight:700}
+th:nth-child(2){color:var(--ink);font-weight:700}
 tr.editing td{background:var(--soft)}
 tfoot td{border-bottom:0;font-weight:700;padding-top:12px}
 tfoot tr.grand td{border-top:2px solid var(--ink);font-size:18px}
@@ -104,7 +108,9 @@ dialog h3{margin:0 0 8px;font-size:19px}dialog p{margin:0 0 18px;color:var(--mut
   table{font-size:14px}.stack thead{display:none}.stack tbody tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
   .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}
   .stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:13px}
-  .stack td:empty{display:none}.stack tfoot tr.grand{border-top:2px solid var(--ink)}.stack tfoot tr.grand td{border:0}.rowbtns{justify-content:flex-start}
+  .stack td:empty{display:none}
+  .stack td.c-name{order:-1;padding-inline-start:0;margin-bottom:4px}.stack td.c-name::before{display:none}.stack td.c-name b{font-size:19px}
+  .stack td.c-share{background:var(--soft);border-radius:8px;padding-block:8px;margin-top:4px;font-size:20px}.stack td.c-share::before{line-height:28px;color:var(--ink);font-weight:700;font-size:14px}.stack tfoot tr.grand{border-top:2px solid var(--ink)}.stack tfoot tr.grand td{border:0}.rowbtns{justify-content:flex-start}
   .stack tfoot tr{display:flex;justify-content:space-between}.stack tfoot td{padding:6px 0}.stack tfoot td.hide-sm{display:none}
 }
 @media print{body{background:#fff}.entry,.foot,details.data,header.top .monthnav,.rowbtns,.opts select{display:none}.card{box-shadow:none}}
@@ -306,12 +312,12 @@ function render() {
     const d = it.date ? `${Number(it.date.slice(5, 7))}/${Number(it.date.slice(8))}` : '';
     return `<tr class="${it.id === editId ? 'editing' : ''}">
       <td class="num" data-l="日付">${esc(d)}</td>
-      <td data-l="項目">${esc(it.name)}${it.note ? `<span class="sub">${esc(it.note)}</span>` : ''}</td>
+      <td class="c-name" data-l="項目"><b>${esc(it.name)}</b>${it.note ? `<span class="sub">${esc(it.note)}</span>` : ''}</td>
       <td class="r money" data-l="金額">${yen(it.amount || 0)}</td>
       <td class="r money" data-l="除外">${it.exclude ? '−' + yen(it.exclude) : '—'}</td>
       <td class="r money" data-l="対象額">${yen(c.base)}</td>
       <td class="r num" data-l="人数">÷ ${c.ppl}</td>
-      <td class="r money" data-l="請求額"><b>${yen(c.share)}</b></td>
+      <td class="r money c-share" data-l="請求額">${yen(c.share)}</td>
       <td><div class="rowbtns"><button class="btn-ghost btn-sm" data-edit="${esc(it.id)}">編集</button><button class="btn-ghost btn-sm" data-del="${esc(it.id)}">削除</button></div></td></tr>`;
   }).join('') : `<tr><td colspan="8" class="empty">${monthJa(month)}の項目はまだありません。上のフォームから追加してください。</td></tr>`;
   $('tfoot').innerHTML = list.length ? `

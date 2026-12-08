@@ -142,7 +142,6 @@ details.data textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,mon
     <div class="foot">
       <div class="grp">
         <button class="btn-red" id="copy">請求文をコピー</button>
-        <button class="btn-ghost" id="print">印刷</button>
       </div>
       <div class="grp">
         <button class="btn-ghost" id="dupPrev">先月の項目を複製</button>
@@ -313,7 +312,6 @@ async function copyText(t, ok) {
   catch (e) { $('dump').value = t; document.querySelector('details.data').open = true; $('dump').select(); toast('コピーできなかったので下の欄に表示しました'); }
 }
 $('copy').addEventListener('click', () => { if (!items().length) return toast('この月の項目がありません'); copyText(invoiceText(), '請求文をコピーしました。LINEやメールに貼り付けてください'); });
-$('print').addEventListener('click', () => { try { window.print(); } catch (e) { toast('この画面では印刷できません'); } });
 
 $('exp').addEventListener('click', () => { $('dump').value = JSON.stringify(state); });
 $('expCopy').addEventListener('click', () => { const t = $('dump').value || JSON.stringify(state); $('dump').value = t; copyText(t, 'バックアップをコピーしました'); });

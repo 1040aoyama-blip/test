@@ -42,6 +42,9 @@ label span{display:block;font-size:13px;color:var(--mute);margin-bottom:3px}
 .note{grid-column:1/4}
 .actions{grid-column:4/6;display:flex;gap:8px}
 .actions button{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.chips button{min-height:44px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-size:15px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .preview{font-size:14px;color:var(--mute);margin:10px 0 0}
 .preview b{color:var(--ink)}
 .sheet{margin-top:20px;padding:clamp(18px,3vw,40px)}
@@ -101,6 +104,7 @@ details.data textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,mon
 
   <form class="card entry" id="form" autocomplete="off">
     <h2 id="formTitle">項目を追加</h2>
+    <div class="chips" id="chips" role="group" aria-label="よく使う項目"></div>
     <div class="fields">
       <label><span>日付</span><input type="date" id="f-date"></label>
       <label class="f-name"><span>項目（何に）</span><input id="f-name" placeholder="例：電気代" required list="names"></label>
@@ -213,7 +217,8 @@ function render() {
     <tr><td class="hide-sm"></td><td>小計（${list.length}件）</td><td class="r money">${yen(tA)}</td><td class="r money hide-sm">${tE ? '−' + yen(tE) : '—'}</td><td class="r money hide-sm">${yen(tB)}</td><td class="hide-sm"></td><td class="hide-sm"></td><td class="hide-sm"></td></tr>
     <tr class="grand"><td class="hide-sm"></td><td>ご請求額 合計</td><td class="hide-sm"></td><td class="hide-sm"></td><td class="hide-sm"></td><td class="hide-sm"></td><td class="r money">${yen(tS)}</td><td class="hide-sm"></td></tr>` : '';
   $('grand').textContent = yen(tS);
-  const names = [...new Set(Object.values(state.months).flat().map(i => i.name))].slice(0, 50);
+  const names = [...new Set([...PRESETS, ...Object.values(state.months).flat().map(i => i.name)])].slice(0, 60);
+  markChips();
   $('names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
   $('dupPrev').disabled = !(state.months[shiftMonth(month, -1)] || []).length;
   preview();
@@ -265,6 +270,14 @@ $('form').addEventListener('submit', ev => {
   save(); resetForm(); render(); $('f-name').focus();
 });
 ['f-amount', 'f-ex'].forEach(id => $(id).addEventListener('input', preview));
+const PRESETS = ['生協', 'ヨークマート', '電気', 'ガス', '水道', 'カード'];
+const markChips = () => { const v = $('f-name').value.trim(); for (const b of $('chips').children) b.setAttribute('aria-pressed', String(b.dataset.name === v)); };
+$('chips').innerHTML = PRESETS.map(n => `<button type="button" data-name="${esc(n)}" aria-pressed="false">${esc(n)}</button>`).join('');
+$('chips').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  $('f-name').value = b.dataset.name; markChips(); $('f-amount').focus();
+});
+$('f-name').addEventListener('input', markChips);
 $('f-ppl').addEventListener('change', () => {
   const other = $('f-ppl').value === 'other';
   $('f-ppl-n').hidden = !other;

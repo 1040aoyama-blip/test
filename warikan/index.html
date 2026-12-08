@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>立替金 請求書</title>
+<meta name="claude:search" content="立て替えた生活費を月ごとに入力し、相手への請求額を計算する割り勘請求書アプリ。項目ごとに金額・除外額・人数を入れると、対象額を人数で割った請求額が一覧になり、一番下に合計が出ます。白い請求書の用紙のような見た目で、請求文をコピーしてメッセージで送れます。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 落ち着いた事務の道具。数字が主役、迷わせない。
+   IDEA: 月末に手渡す一枚の請求書（伝票）。入力するとその用紙に一行ずつ記帳される。
+   PICTURE: 用紙そのもの。右上に大きな「ご請求額」と朱の角印。
+   COLOUR and TYPE: 墨 #16181d と白い紙、地は深い緑青 #1f4e4a、差し色は朱 #c8372d。Zen Kaku Gothic New + 数字は Space Grotesk。
+   LAYOUT: 上に入力フォーム一列、下に請求書の用紙。600px以下で縦積み、表は行ごとのカード表示。 */
+:root{color-scheme:light dark;--bg:light-dark(#1f4e4a,#0f1d1c);--paper:light-dark(#ffffff,#171a1f);--ink:light-dark(#16181d,#eceae4);--mute:light-dark(#5d636d,#9aa0a8);--line:light-dark(#d9dbe0,#2c3038);--soft:light-dark(#f3f4f6,#1f232a);--red:light-dark(#c8372d,#ef6a5f);--on:#f4f1ea}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip}
+.num,.money{font-family:"Space Grotesk","Zen Kaku Gothic New",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+.wrap{max-width:1100px;margin:0 auto}
+header.top{color:var(--on);display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between}
+header.top h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0;font-weight:700}
+header.top p{margin:4px 0 0;opacity:.8;font-size:14px}
+.monthnav{display:flex;align-items:center;gap:6px}
+.monthnav input{width:11em}
+input,select,button{font:inherit;font-size:16px;border-radius:8px}
+input,select{min-height:44px;padding:8px 10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button{min-height:44px;padding:8px 16px;border:1px solid transparent;cursor:pointer;font-weight:500}
+.btn{background:var(--ink);color:var(--paper)}
+.btn-red{background:var(--red);color:#fff}
+.btn-ghost{background:transparent;color:inherit;border-color:currentColor}
+.btn-sm{min-height:36px;padding:4px 10px;font-size:14px}
+.card{background:var(--paper);border-radius:14px;box-shadow:0 18px 40px -20px rgba(0,0,0,.45)}
+.entry{padding:18px;margin-top:20px}
+.entry h2{font-size:17px;margin:0 0 12px}
+.fields{display:grid;grid-template-columns:1.1fr 2fr 1.3fr 1.2fr .8fr;gap:10px;align-items:end}
+label span{display:block;font-size:13px;color:var(--mute);margin-bottom:3px}
+.note{grid-column:1/4}
+.actions{grid-column:4/6;display:flex;gap:8px}
+.actions button{flex:1}
+.preview{font-size:14px;color:var(--mute);margin:10px 0 0}
+.preview b{color:var(--ink)}
+.sheet{margin-top:20px;padding:clamp(18px,3vw,40px)}
+.sheethead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start;border-bottom:2px solid var(--ink);padding-bottom:16px}
+.sheethead h2{font-size:clamp(24px,3.4vw,34px);margin:0;letter-spacing:.3em;line-height:1.1}
+.who{display:grid;justify-content:start;grid-template-columns:auto minmax(0,14em);gap:6px 10px;align-items:center;margin-top:14px;font-size:15px}
+.who input{min-height:38px;padding:4px 8px;border-width:0 0 1px;border-radius:0;background:transparent}
+.total{position:relative;text-align:right;padding:6px 64px 6px 0}
+.total small{display:block;font-size:14px;color:var(--mute)}
+.total .money{font-size:clamp(34px,6vw,56px);font-weight:700;line-height:1.05}
+.stamp{position:absolute;right:0;top:4px;width:54px;height:54px;border:3px solid var(--red);color:var(--red);border-radius:6px;display:grid;place-items:center;font-weight:700;font-size:13px;line-height:1.15;text-align:center;transform:rotate(-8deg);opacity:.9}
+.opts{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:14px 0 6px;font-size:14px;color:var(--mute)}
+.opts select{width:auto;min-height:36px;padding:4px 8px;font-size:14px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;font-weight:500;color:var(--mute);text-align:left;padding:8px 8px;border-bottom:1px solid var(--ink)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th.r,td.r{text-align:right}
+td .sub{display:block;font-size:13px;color:var(--mute)}
+tr.editing td{background:var(--soft)}
+tfoot td{border-bottom:0;font-weight:700;padding-top:12px}
+tfoot tr.grand td{border-top:2px solid var(--ink);font-size:18px}
+tfoot tr.grand .money{color:var(--red);font-size:22px}
+.rowbtns{display:flex;gap:6px;justify-content:flex-end}
+.empty{padding:36px 10px;text-align:center;color:var(--mute)}
+.foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:18px}
+.foot .grp{display:flex;flex-wrap:wrap;gap:8px}
+details.data{color:var(--on);margin-top:22px;font-size:14px}
+details.data summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+details.data textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;border-radius:8px;padding:8px;background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:10px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:opacity .2s}
+.toast[hidden]{display:none}
+.toast button{background:transparent;color:inherit;border:1px solid currentColor;min-height:34px;padding:2px 10px}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:820px){.fields{grid-template-columns:1fr 1fr}.f-name,.note,.actions{grid-column:1/-1}}
+@media(max-width:600px){
+  .sheethead{grid-template-columns:1fr}.total{text-align:left;padding-right:64px}
+  table{font-size:14px}.stack thead{display:none}.stack tbody tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+  .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}
+  .stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:13px}
+  .stack td:empty{display:none}.stack tfoot tr.grand{border-top:2px solid var(--ink)}.stack tfoot tr.grand td{border:0}.rowbtns{justify-content:flex-start}
+  .stack tfoot tr{display:flex;justify-content:space-between}.stack tfoot td{padding:6px 0}.stack tfoot td.hide-sm{display:none}
+}
+@media print{body{background:#fff}.entry,.foot,details.data,header.top .monthnav,.rowbtns,.opts select{display:none}.card{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <header class="top">
+    <div><h1>立替金 請求書</h1><p>立て替えた生活費を入力すると、相手への請求額を計算します。</p></div>
+    <div class="monthnav">
+      <button class="btn-ghost btn-sm" id="prev" aria-label="前の月">‹</button>
+      <input type="month" id="month" aria-label="請求月">
+      <button class="btn-ghost btn-sm" id="next" aria-label="次の月">›</button>
+    </div>
+  </header>
+
+  <form class="card entry" id="form" autocomplete="off">
+    <h2 id="formTitle">項目を追加</h2>
+    <div class="fields">
+      <label><span>日付</span><input type="date" id="f-date"></label>
+      <label class="f-name"><span>項目（何に）</span><input id="f-name" placeholder="例：電気代" required list="names"></label>
+      <label><span>金額（円）</span><input id="f-amount" inputmode="numeric" placeholder="0" required></label>
+      <label><span>除外する額（円）</span><input id="f-ex" inputmode="numeric" placeholder="0"></label>
+      <label><span>人数</span><input id="f-ppl" type="number" min="1" step="1" value="2"></label>
+      <label class="note"><span>メモ（任意・除外の理由など）</span><input id="f-note" placeholder="例：自分の分の化粧品は除外"></label>
+      <div class="actions">
+        <button type="button" class="btn-ghost" id="cancel" hidden>キャンセル</button>
+        <button type="submit" class="btn" id="submit">追加</button>
+      </div>
+    </div>
+    <p class="preview" id="preview"></p>
+    <datalist id="names"></datalist>
+  </form>
+
+  <section class="card sheet" aria-labelledby="sheetTitle">
+    <div class="sheethead">
+      <div>
+        <h2 id="sheetTitle">御請求書</h2>
+        <div class="who">
+          <span>請求先</span><input id="to" placeholder="相手の名前" aria-label="請求先">
+          <span>請求元</span><input id="from" placeholder="自分の名前" aria-label="請求元">
+          <span>対象月</span><b id="monthLabel"></b>
+        </div>
+      </div>
+      <div class="total"><small>ご請求額</small><span class="money" id="grand">¥0</span><div class="stamp">立替<br>精算</div></div>
+    </div>
+    <div class="opts">
+      <label>端数の処理 <select id="round"><option value="round">四捨五入</option><option value="floor">切り捨て</option><option value="ceil">切り上げ</option></select></label>
+      <span>各項目ごとに1円単位で処理します</span>
+    </div>
+    <div class="scroll">
+      <table class="stack" id="table">
+        <thead><tr><th>日付</th><th>項目</th><th class="r">金額</th><th class="r">除外</th><th class="r">対象額</th><th class="r">人数</th><th class="r">請求額</th><th><span hidden>操作</span></th></tr></thead>
+        <tbody id="rows"></tbody>
+        <tfoot id="tfoot"></tfoot>
+      </table>
+    </div>
+    <div class="foot">
+      <div class="grp">
+        <button class="btn-red" id="copy">請求文をコピー</button>
+        <button class="btn-ghost" id="print">印刷</button>
+      </div>
+      <div class="grp">
+        <button class="btn-ghost" id="dupPrev">先月の項目を複製</button>
+        <button class="btn-ghost" id="clear">この月を空にする</button>
+      </div>
+    </div>
+  </section>
+
+  <details class="data">
+    <summary>データのバックアップ・移行</summary>
+    <p>データはこのブラウザの中にだけ保存されます。別の端末へ移すときは、下の文字をコピーして、移行先で貼り付けて「読み込む」を押してください。</p>
+    <textarea id="dump" aria-label="バックアップデータ"></textarea>
+    <div class="foot"><div class="grp"><button class="btn-ghost" id="exp">現在のデータを表示</button><button class="btn-ghost" id="expCopy">コピー</button><button class="btn-ghost" id="imp">読み込む</button></div></div>
+  </details>
+</div></div>
+
+<div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastBtn" hidden>元に戻す</button></div>
+
+<script>
+{
+const KEY = 'tatekae.v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const yen = n => '¥' + Math.round(n).toLocaleString('ja-JP');
+const toNum = v => { const n = Number(String(v ?? '').replace(/[,，¥円\s]/g, '').replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0))); return isFinite(n) ? n : NaN; };
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const shiftMonth = (m, k) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + k, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+const monthJa = m => { const [y, mo] = m.split('-'); return `${y}年${Number(mo)}月分`; };
+
+let state = { settings: { round: 'round', ppl: 2, from: '', to: '' }, months: {} };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.months) state = { ...state, ...s, settings: { ...state.settings, ...s.settings } }; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+let month = today().slice(0, 7);
+let editId = null;
+let undo = null;
+
+const items = () => (state.months[month] ||= []);
+const calc = it => {
+  const base = Math.max(0, (Number(it.amount) || 0) - (Number(it.exclude) || 0));
+  const ppl = Math.max(1, Number(it.ppl) || 1);
+  const share = Math[state.settings.round](base / ppl);
+  return { base, ppl, share };
+};
+
+function render() {
+  $('month').value = month;
+  $('monthLabel').textContent = monthJa(month);
+  $('round').value = state.settings.round;
+  $('to').value = state.settings.to; $('from').value = state.settings.from;
+  const list = items().slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  let tA = 0, tE = 0, tB = 0, tS = 0;
+  $('rows').innerHTML = list.length ? list.map(it => {
+    const c = calc(it); tA += Number(it.amount) || 0; tE += Number(it.exclude) || 0; tB += c.base; tS += c.share;
+    const d = it.date ? `${Number(it.date.slice(5, 7))}/${Number(it.date.slice(8))}` : '';
+    return `<tr class="${it.id === editId ? 'editing' : ''}">
+      <td class="num" data-l="日付">${esc(d)}</td>
+      <td data-l="項目">${esc(it.name)}${it.note ? `<span class="sub">${esc(it.note)}</span>` : ''}</td>
+      <td class="r money" data-l="金額">${yen(it.amount || 0)}</td>
+      <td class="r money" data-l="除外">${it.exclude ? '−' + yen(it.exclude) : '—'}</td>
+      <td class="r money" data-l="対象額">${yen(c.base)}</td>
+      <td class="r num" data-l="人数">÷ ${c.ppl}</td>
+      <td class="r money" data-l="請求額"><b>${yen(c.share)}</b></td>
+      <td><div class="rowbtns"><button class="btn-ghost btn-sm" data-edit="${esc(it.id)}">編集</button><button class="btn-ghost btn-sm" data-del="${esc(it.id)}">削除</button></div></td></tr>`;
+  }).join('') : `<tr><td colspan="8" class="empty">${monthJa(month)}の項目はまだありません。上のフォームから追加してください。</td></tr>`;
+  $('tfoot').innerHTML = list.length ? `
+    <tr><td class="hide-sm"></td><td>小計（${list.length}件）</td><td class="r money">${yen(tA)}</td><td class="r money hide-sm">${tE ? '−' + yen(tE) : '—'}</td><td class="r money hide-sm">${yen(tB)}</td><td class="hide-sm"></td><td class="hide-sm"></td><td class="hide-sm"></td></tr>
+    <tr class="grand"><td class="hide-sm"></td><td>ご請求額 合計</td><td class="hide-sm"></td><td class="hide-sm"></td><td class="hide-sm"></td><td class="hide-sm"></td><td class="r money">${yen(tS)}</td><td class="hide-sm"></td></tr>` : '';
+  $('grand').textContent = yen(tS);
+  const names = [...new Set(Object.values(state.months).flat().map(i => i.name))].slice(0, 50);
+  $('names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+  $('dupPrev').disabled = !(state.months[shiftMonth(month, -1)] || []).length;
+  preview();
+}
+
+function preview() {
+  const a = toNum($('f-amount').value), e = toNum($('f-ex').value || 0), p = toNum($('f-ppl').value || 1);
+  if (!$('f-amount').value || isNaN(a)) { $('preview').innerHTML = '金額を入れると、ここに請求額が表示されます。'; return; }
+  const c = calc({ amount: a, exclude: isNaN(e) ? 0 : e, ppl: p });
+  $('preview').innerHTML = `${yen(a)} − 除外 ${yen(isNaN(e) ? 0 : e)} = ${yen(c.base)} ÷ ${c.ppl}人 → 請求額 <b>${yen(c.share)}</b>`;
+}
+
+function resetForm() {
+  editId = null; $('form').reset();
+  $('f-ppl').value = state.settings.ppl;
+  const t = today(); $('f-date').value = t.startsWith(month) ? t : `${month}-01`;
+  $('formTitle').textContent = '項目を追加'; $('submit').textContent = '追加'; $('cancel').hidden = true;
+}
+
+let toastTimer;
+function toast(msg, onUndo) {
+  $('toastMsg').textContent = msg; $('toast').hidden = false;
+  $('toastBtn').hidden = !onUndo; undo = onUndo || null;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; undo = null; }, onUndo ? 6000 : 2500);
+}
+
+$('form').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const amount = toNum($('f-amount').value), exclude = toNum($('f-ex').value || 0), ppl = Math.floor(toNum($('f-ppl').value || 1));
+  const name = $('f-name').value.trim();
+  if (!name) return $('f-name').focus();
+  if (isNaN(amount) || amount < 0) { toast('金額を数字で入力してください'); return $('f-amount').focus(); }
+  if (isNaN(exclude) || exclude < 0 || exclude > amount) { toast('除外額は0〜金額の範囲で入力してください'); return $('f-ex').focus(); }
+  if (!(ppl >= 1)) { toast('人数は1以上で入力してください'); return $('f-ppl').focus(); }
+  const data = { date: $('f-date').value, name, amount, exclude, ppl, note: $('f-note').value.trim() };
+  if (editId) { Object.assign(items().find(i => i.id === editId) || {}, data); toast('更新しました'); }
+  else { items().push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...data }); }
+  state.settings.ppl = ppl; save(); resetForm(); render(); $('f-name').focus();
+});
+['f-amount', 'f-ex', 'f-ppl'].forEach(id => $(id).addEventListener('input', preview));
+$('cancel').addEventListener('click', () => { resetForm(); render(); });
+
+$('rows').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.edit) {
+    const it = items().find(i => i.id === b.dataset.edit); if (!it) return;
+    editId = it.id;
+    $('f-date').value = it.date || ''; $('f-name').value = it.name; $('f-amount').value = it.amount;
+    $('f-ex').value = it.exclude || ''; $('f-ppl').value = it.ppl; $('f-note').value = it.note || '';
+    $('formTitle').textContent = '項目を編集'; $('submit').textContent = '更新'; $('cancel').hidden = false;
+    render(); $('form').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('f-amount').focus({ preventScroll: true });
+  }
+  if (b.dataset.del) {
+    const arr = items(), i = arr.findIndex(x => x.id === b.dataset.del); if (i < 0) return;
+    const [gone] = arr.splice(i, 1); const m = month;
+    if (editId === gone.id) resetForm();
+    save(); render();
+    toast(`「${gone.name}」を削除しました`, () => { (state.months[m] ||= []).push(gone); save(); render(); });
+  }
+});
+$('toastBtn').addEventListener('click', () => { if (undo) undo(); undo = null; $('toast').hidden = true; });
+
+const go = m => { if (!m) return; month = m; resetForm(); render(); };
+$('month').addEventListener('change', e => go(e.target.value));
+$('prev').addEventListener('click', () => go(shiftMonth(month, -1)));
+$('next').addEventListener('click', () => go(shiftMonth(month, 1)));
+$('round').addEventListener('change', e => { state.settings.round = e.target.value; save(); render(); });
+$('to').addEventListener('input', e => { state.settings.to = e.target.value; save(); });
+$('from').addEventListener('input', e => { state.settings.from = e.target.value; save(); });
+
+$('dupPrev').addEventListener('click', () => {
+  const prev = state.months[shiftMonth(month, -1)] || [];
+  const before = items().slice();
+  prev.forEach(it => items().push({ ...it, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: it.date ? month + it.date.slice(7) : '' }));
+  save(); render();
+  const m = month; toast(`先月の${prev.length}件を複製しました（金額は必要に応じて編集）`, () => { state.months[m] = before; save(); render(); });
+});
+$('clear').addEventListener('click', () => {
+  const before = items().slice(); if (!before.length) return;
+  const m = month; state.months[m] = []; save(); render();
+  toast(`${monthJa(m)}を空にしました`, () => { state.months[m] = before; save(); render(); });
+});
+
+function invoiceText() {
+  const list = items().slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  let total = 0;
+  const lines = list.map(it => {
+    const c = calc(it); total += c.share;
+    const ex = it.exclude ? `（除外${yen(it.exclude)}）` : '';
+    return `・${it.name}：${yen(it.amount)}${ex} ÷ ${c.ppl}人 = ${yen(c.share)}`;
+  });
+  const s = state.settings;
+  return [`【立替金のご請求 ${monthJa(month)}】`, s.to ? `${s.to} 様` : '', '', ...lines, '', `合計ご請求額：${yen(total)}`, s.from ? `請求元：${s.from}` : ''].filter((l, i, a) => l !== '' || (a[i - 1] !== '' && i > 0)).join('\n').trim();
+}
+async function copyText(t, ok) {
+  try { await navigator.clipboard.writeText(t); toast(ok); }
+  catch (e) { $('dump').value = t; document.querySelector('details.data').open = true; $('dump').select(); toast('コピーできなかったので下の欄に表示しました'); }
+}
+$('copy').addEventListener('click', () => { if (!items().length) return toast('この月の項目がありません'); copyText(invoiceText(), '請求文をコピーしました。LINEやメールに貼り付けてください'); });
+$('print').addEventListener('click', () => { try { window.print(); } catch (e) { toast('この画面では印刷できません'); } });
+
+$('exp').addEventListener('click', () => { $('dump').value = JSON.stringify(state); });
+$('expCopy').addEventListener('click', () => { const t = $('dump').value || JSON.stringify(state); $('dump').value = t; copyText(t, 'バックアップをコピーしました'); });
+$('imp').addEventListener('click', () => {
+  try {
+    const s = JSON.parse($('dump').value);
+    if (!s || typeof s.months !== 'object') throw 0;
+    const old = state; state = { settings: { ...state.settings, ...s.settings }, months: s.months };
+    save(); resetForm(); render(); toast('読み込みました', () => { state = old; save(); render(); });
+  } catch (e) { toast('データの形式が正しくありません'); }
+});
+
+resetForm(); render();
+}
+</script>
+</body>
+</html>

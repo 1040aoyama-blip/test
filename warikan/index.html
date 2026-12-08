@@ -234,7 +234,7 @@ function setPpl(n) {
 
 function resetForm() {
   editId = null; $('form').reset();
-  setPpl(state.settings.ppl);
+  setPpl(2);
   const t = today(); $('f-date').value = t.startsWith(month) ? t : `${month}-01`;
   $('formTitle').textContent = '項目を追加'; $('submit').textContent = '追加'; $('cancel').hidden = true;
 }
@@ -257,7 +257,7 @@ $('form').addEventListener('submit', ev => {
   const data = { date: $('f-date').value, name, amount, exclude, ppl, note: $('f-note').value.trim() };
   if (editId) { Object.assign(items().find(i => i.id === editId) || {}, data); toast('更新しました'); }
   else { items().push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...data }); }
-  state.settings.ppl = ppl; save(); resetForm(); render(); $('f-name').focus();
+  save(); resetForm(); render(); $('f-name').focus();
 });
 ['f-amount', 'f-ex'].forEach(id => $(id).addEventListener('input', preview));
 $('f-ppl').addEventListener('change', preview);

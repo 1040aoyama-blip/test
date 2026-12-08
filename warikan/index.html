@@ -105,7 +105,7 @@ details.data textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,mon
       <label class="f-name"><span>項目（何に）</span><input id="f-name" placeholder="例：電気代" required list="names"></label>
       <label><span>金額（円）</span><input id="f-amount" inputmode="numeric" placeholder="0" required></label>
       <label><span>除外する額（円）</span><input id="f-ex" inputmode="numeric" placeholder="0"></label>
-      <label><span>人数</span><input id="f-ppl" type="number" min="1" step="1" value="2"></label>
+      <label><span>人数</span><select id="f-ppl"><option value="1">1人（割らない）</option><option value="2" selected>2人</option><option value="3">3人</option><option value="4">4人</option><option value="5">5人</option><option value="6">6人</option><option value="7">7人</option><option value="8">8人</option><option value="9">9人</option><option value="10">10人</option></select></label>
       <label class="note"><span>メモ（任意・除外の理由など）</span><input id="f-note" placeholder="例：自分の分の化粧品は除外"></label>
       <div class="actions">
         <button type="button" class="btn-ghost" id="cancel" hidden>キャンセル</button>
@@ -225,9 +225,16 @@ function preview() {
   $('preview').innerHTML = `${yen(a)} − 除外 ${yen(isNaN(e) ? 0 : e)} = ${yen(c.base)} ÷ ${c.ppl}人 → 請求額 <b>${yen(c.share)}</b>`;
 }
 
+function setPpl(n) {
+  n = Math.max(1, Math.floor(Number(n)) || 2);
+  const sel = $('f-ppl');
+  if (![...sel.options].some(o => o.value === String(n))) sel.add(new Option(n + '人', n));
+  sel.value = String(n);
+}
+
 function resetForm() {
   editId = null; $('form').reset();
-  $('f-ppl').value = state.settings.ppl;
+  setPpl(state.settings.ppl);
   const t = today(); $('f-date').value = t.startsWith(month) ? t : `${month}-01`;
   $('formTitle').textContent = '項目を追加'; $('submit').textContent = '追加'; $('cancel').hidden = true;
 }
@@ -252,7 +259,8 @@ $('form').addEventListener('submit', ev => {
   else { items().push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...data }); }
   state.settings.ppl = ppl; save(); resetForm(); render(); $('f-name').focus();
 });
-['f-amount', 'f-ex', 'f-ppl'].forEach(id => $(id).addEventListener('input', preview));
+['f-amount', 'f-ex'].forEach(id => $(id).addEventListener('input', preview));
+$('f-ppl').addEventListener('change', preview);
 $('cancel').addEventListener('click', () => { resetForm(); render(); });
 
 $('rows').addEventListener('click', ev => {
@@ -261,7 +269,7 @@ $('rows').addEventListener('click', ev => {
     const it = items().find(i => i.id === b.dataset.edit); if (!it) return;
     editId = it.id;
     $('f-date').value = it.date || ''; $('f-name').value = it.name; $('f-amount').value = it.amount;
-    $('f-ex').value = it.exclude || ''; $('f-ppl').value = it.ppl; $('f-note').value = it.note || '';
+    $('f-ex').value = it.exclude || ''; setPpl(it.ppl); $('f-note').value = it.note || '';
     $('formTitle').textContent = '項目を編集'; $('submit').textContent = '更新'; $('cancel').hidden = false;
     render(); $('form').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('f-amount').focus({ preventScroll: true });
   }
